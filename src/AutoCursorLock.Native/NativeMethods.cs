@@ -92,6 +92,9 @@ public static class NativeMethods
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool ClipCursor(NativeRectangle rect);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool GetClipCursor(out NativeRectangle rect);
+
     [DllImport("user32.dll")]
     public static extern bool GetWindowRect(IntPtr hWnd, out NativeRectangle rect);
 

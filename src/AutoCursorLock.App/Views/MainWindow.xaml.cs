@@ -11,6 +11,7 @@ using System.Linq;
 using System.Media;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -27,6 +28,11 @@ using Microsoft.Extensions.Logging;
 /// </summary>
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
+    /// <summary>
+    /// Delay before re-applying the lock after a focus change, since some games clear the cursor clip while activating.
+    /// </summary>
+    private const int FocusReapplyDelayMs = 250;
+
     private readonly WindowInteropHelper windowInteropHelper;
     private readonly SaveUserSettingsOperation saveUserSettingsOperation;
     private readonly ILogger<MainWindow> logger;
@@ -302,6 +308,33 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         AdjustLock(e.Handle);
+
+        if (ActiveProcess is not null)
+        {
+            _ = ReapplyLockAfterFocusAsync(e.Handle);
+        }
+    }
+
+    /// <summary>
+    /// Re-applies the lock once after a short delay, if the window is still in the foreground.
+    /// </summary>
+    /// <param name="hwnd">The focused window handle.</param>
+    /// <returns>A task that completes after the re-apply attempt.</returns>
+    private async Task ReapplyLockAfterFocusAsync(IntPtr hwnd)
+    {
+        try
+        {
+            await Task.Delay(FocusReapplyDelayMs);
+
+            if (NativeMethods.GetForegroundWindow() == hwnd)
+            {
+                AdjustLock(hwnd);
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            this.logger.LogWarning(ex, "Failed to re-apply lock after focus change");
+        }
     }
 
     private void AdjustLock(IntPtr hwnd)
